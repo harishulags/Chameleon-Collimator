@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chameleon Collimator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 25%, #11332c, #04100e 65%);
+            color: #eafaf5;
+            font-family: Inter, system-ui, sans-serif;
+        }
+
+        .shell {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            padding: 8px;
+            gap: 8px;
+        }
+
+        .hud,
+        .bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 12px;
+            background: rgba(10, 29, 26, 0.9);
+            border: 1px solid rgba(106, 224, 189, 0.28);
+            font-size: 13px;
+        }
+
+        .group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 12px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .safe {
+            color: #3ef0a5;
+            border-color: rgba(62, 240, 165, 0.5);
+            background: rgba(62, 240, 165, 0.1);
+        }
+
+        .warn {
+            color: #ffb830;
+            border-color: rgba(255, 184, 48, 0.5);
+            background: rgba(255, 184, 48, 0.12);
+        }
+
+        .alert {
+            color: #ff7c86;
+            border-color: rgba(255, 77, 90, 0.65);
+            background: rgba(255, 77, 90, 0.18);
+        }
+
+        .meter {
+            min-width: 90px;
+        }
+
+        .meter label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #93beb2;
+        }
+
+        .track {
+            height: 7px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            margin-top: 2px;
+        }
+
+        .fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.08s linear;
+        }
+
+        .syncA {
+            background: linear-gradient(90deg, #22f3e8, #3ef0a5);
+        }
+
+        .syncB {
+            background: linear-gradient(90deg, #ff4fd8, #ffb830);
+        }
+
+        .danger {
+            background: linear-gradient(90deg, #ffb830, #ff4d5a);
+        }
+
+        .stage {
+            position: relative;
+            flex: 1;
+            min-height: 280px;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(106, 224, 189, 0.28);
+            background: #04100e;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            touch-action: none;
+        }
+
+        button {
+            font: inherit;
+            font-weight: 600;
+            font-size: 12px;
+            color: #eafaf5;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 8px;
+            padding: 6px 11px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        button.active {
+            border-color: #22f3e8;
+            color: #22f3e8;
+            background: rgba(34, 243, 232, 0.14);
+        }
+
+        button.primary {
+            background: linear-gradient(135deg, #19c9a8, #1c9be0);
+            color: #041915;
+            border: none;
+            padding: 9px 16px;
+            font-size: 14px;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(4, 16, 14, 0.78);
+            backdrop-filter: blur(6px);
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .card {
+            max-width: 460px;
+            width: 100%;
+            text-align: center;
+            padding: 22px;
+            border-radius: 18px;
+            background: rgba(12, 34, 30, 0.96);
+            border: 1px solid rgba(106, 224, 189, 0.35);
+        }
+
+        .card h1,
+        .card h2 {
+            margin-bottom: 8px;
+            color: #b9fff0;
+        }
+
+        .card p {
+            font-size: 13px;
+            color: #b2dad0;
+            line-height: 1.5;
+            margin-bottom: 14px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .stat {
+            padding: 8px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .stat b {
+            display: block;
+            font-size: 18px;
+            color: #22f3e8;
+        }
+
+        .stat span {
+            font-size: 10px;
+            color: #93beb2;
+            text-transform: uppercase;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: #93beb2;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="shell">
+        <div class="hud">
+            <div class="group">
+                <strong>Chameleon Collimator</strong>
+                <span class="pill" id="hudLevel">LVL 1 · Starter</span>
+                <span class="pill safe" id="hudEye">EYES: CAMO</span>
+            </div>
+            <div class="group">
+                <div class="meter">
+                    <label><span id="syncALbl">Sync</span><span id="syncATxt">0%</span></label>
+                    <div class="track">
+                        <div class="fill syncA" id="syncAFill"></div>
+                    </div>
+                </div>
+                <div class="meter" id="syncBWrap" style="display:none;">
+                    <label><span>Lower</span><span id="syncBTxt">0%</span></label>
+                    <div class="track">
+                        <div class="fill syncB" id="syncBFill"></div>
+                    </div>
+                </div>
+                <div class="meter">
+                    <label><span>Overwhelm</span><span id="ovTxt">0%</span></label>
+                    <div class="track">
+                        <div class="fill danger" id="ovFill"></div>
+                    </div>
+                </div>
+                <span class="pill safe" id="hudClash">Clashes: 0</span>
+                <span class="pill" id="hudTime">80s</span>
+                <span class="pill" id="hudScore">Score: 0</span>
+            </div>
+        </div>
+
+        <div class="stage">
+            <canvas id="game"></canvas>
+
+            <div class="overlay" id="titleOverlay">
+                <div class="card">
+                    <h1>Chameleon Collimator</h1>
+                    <p>
+                        Click prism nodes to shift pigments (Cyan ◆, Magenta ▲, Amber ●) and drag vertically
+                        between jungle vines to align parallel rays into target apertures. Never let two
+                        identically charged nodes share a rail, and freeze when predator eyes open!
+                    </p>
+                    <div class="group" style="justify-content:center;">
+                        <button class="primary" id="startL1">Play Level 1</button>
+                        <button id="startL2">Jump to Level 2</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="overlay hidden" id="resultOverlay">
+                <div class="card">
+                    <h2 id="resTitle">Done!</h2>
+                    <p id="resDesc"></p>
+                    <div class="stats">
+                        <div class="stat"><b id="resScore">0</b><span>Score</span></div>
+                        <div class="stat"><b id="resTime">0s</b><span>Time Left</span></div>
+                        <div class="stat"><b id="resClash">0</b><span>Clashes</span></div>
+                    </div>
+                    <div class="group" style="justify-content:center;">
+                        <button class="primary" id="resPrimary">Next</button>
+                        <button id="resRetry">Replay</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bar">
+            <div class="group">
+                <button id="btnL1" class="active">Level 1</button>
+                <button id="btnL2">Level 2</button>
+                <button id="btnPause">Pause</button>
+                <button id="btnReset">Reset</button>
+                <button id="btnMute">Sound: ON</button>
+            </div>
+            <span class="hint">Click: Shift Pigment · Drag: Switch Rail · Keys: Tab / ↑↓ / Space / P</span>
+        </div>
+    </div>
+
+    <script>
+        const PIGMENTS = [
+            { name: 'Cyan', color: '#22f3e8', glow: 'rgba(34,243,232,0.4)', shape: 'diamond' },
+            { name: 'Magenta', color: '#ff4fd8', glow: 'rgba(255,79,216,0.4)', shape: 'triangle' },
+            { name: 'Amber', color: '#ffb830', glow: 'rgba(255,184,48,0.4)', shape: 'circle' }
+        ];
+
+        // Central custom game state
+        const GAME_STATE = {
+            mode: 'title', level: 1, score: 0, timeLeft: 80, overwhelm: 0,
+            syncUpper: 0, syncLower: 0, activeClashes: 0, totalClashes: 0,
+            eyeLevel: 'SAFE', shake: 0, muted: false, elapsed: 0,
+            selectedId: null, dragId: null, dragStartY: 0, dragMoved: false,
+            rails: [], nodes: [], apertures: [], eyes: [], clashPairs: [],
+            particles: [], texts: [], spores: []
+        };
+
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const $ = (id) => document.getElementById(id);
+        let W = 900, H = 500, lastTs = 0, audioCtx = null, lastBuzz = 0, lastSpot = 0;
+
+        function tone(freq, dur = 0.12, type = 'sine', vol = 0.07, endFreq = null) {
+            if (GAME_STATE.muted || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = type; o.frequency.setValueAtTime(freq, now);
+            if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + dur + 0.02);
+        }
+        function unlockAudio() {
+            if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+        }
+
+        function initSpores() {
+            GAME_STATE.spores = Array.from({ length: 30 }, () => ({
+                x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.2,
+                vy: -0.01 - Math.random() * 0.015, p: Math.floor(Math.random() * 3), ph: Math.random() * 6
+            }));
+        }
+
+        function buildLevel(lvl) {
+            Object.assign(GAME_STATE, {
+                level: lvl, overwhelm: 0, syncUpper: 0, syncLower: 0, activeClashes: 0,
+                totalClashes: 0, clashPairs: [], particles: [], texts: [], selectedId: null, dragId: null, shake: 0
+            });
+
+            if (lvl === 1) {
+                // Level 1: Guided starter stage (3 calm parallel rails)
+                GAME_STATE.timeLeft = 80;
+                GAME_STATE.rails = [
+                    { id: 0, y: 0.30, em: 0, lane: 'upper' },
+                    { id: 1, y: 0.50, em: 1, lane: 'upper' },
+                    { id: 2, y: 0.70, em: 2, lane: 'upper' }
+                ];
+                GAME_STATE.apertures = [
+                    { railId: 0, target: 0, lane: 'upper', aligned: false },
+                    { railId: 1, target: 1, lane: 'upper', aligned: false },
+                    { railId: 2, target: 2, lane: 'upper', aligned: false }
+                ];
+                GAME_STATE.nodes = [
+                    { id: 'N1', railId: 0, x: 0.48, p: 1, oy: 0, r: 24, pulse: 0 },
+                    { id: 'N2', railId: 1, x: 0.52, p: 2, oy: 0, r: 24, pulse: 0 },
+                    { id: 'N3', railId: 2, x: 0.48, p: 0, oy: 0, r: 24, pulse: 0 }
+                ];
+                GAME_STATE.eyes = [
+                    { x: 0.30, y: 0.14, cycle: 9.5, off: 0, state: 'hidden', open: 0, r: 19 },
+                    { x: 0.70, y: 0.87, cycle: 11, off: 4.5, state: 'hidden', open: 0, r: 19 }
+                ];
+            } else {
+                // Level 2: Split-lane dual target (4 rails, 2 nodes per rail, tighter timing)
+                GAME_STATE.timeLeft = 65;
+                GAME_STATE.rails = [
+                    { id: 0, y: 0.24, em: 0, lane: 'upper' },
+                    { id: 1, y: 0.41, em: 1, lane: 'upper' },
+                    { id: 2, y: 0.62, em: 2, lane: 'lower' },
+                    { id: 3, y: 0.79, em: 0, lane: 'lower' }
+                ];
+                GAME_STATE.apertures = [
+                    { railId: 0, target: 0, lane: 'upper', aligned: false },
+                    { railId: 1, target: 2, lane: 'upper', aligned: false },
+                    { railId: 2, target: 1, lane: 'lower', aligned: false },
+                    { railId: 3, target: 0, lane: 'lower', aligned: false }
+                ];
+                GAME_STATE.nodes = [
+                    { id: 'L1', railId: 0, x: 0.36, p: 1, oy: 0, r: 21, pulse: 0 },
+                    { id: 'R1', railId: 0, x: 0.64, p: 1, oy: 0, r: 21, pulse: 0 },
+                    { id: 'L2', railId: 1, x: 0.40, p: 0, oy: 0, r: 21, pulse: 0 },
+                    { id: 'R2', railId: 1, x: 0.68, p: 1, oy: 0, r: 21, pulse: 0 },
+                    { id: 'L3', railId: 2, x: 0.35, p: 2, oy: 0, r: 21, pulse: 0 },
+                    { id: 'R3', railId: 2, x: 0.63, p: 2, oy: 0, r: 21, pulse: 0 },
+                    { id: 'L4', railId: 3, x: 0.39, p: 2, oy: 0, r: 21, pulse: 0 },
+                    { id: 'R4', railId: 3, x: 0.67, p: 1, oy: 0, r: 21, pulse: 0 }
+                ];
+                GAME_STATE.eyes = [
+                    { x: 0.25, y: 0.11, cycle: 7.2, off: 0.4, state: 'hidden', open: 0, r: 18 },
+                    { x: 0.75, y: 0.11, cycle: 8.0, off: 3.1, state: 'hidden', open: 0, r: 18 },
+                    { x: 0.50, y: 0.515, cycle: 6.8, off: 1.8, state: 'hidden', open: 0, r: 17 },
+                    { x: 0.50, y: 0.90, cycle: 7.6, off: 4.8, state: 'hidden', open: 0, r: 18 }
+                ];
+            }
+
+            $('btnL1').classList.toggle('active', lvl === 1);
+            $('btnL2').classList.toggle('active', lvl === 2);
+            $('syncBWrap').style.display = lvl === 2 ? 'block' : 'none';
+            $('syncALbl').textContent = lvl === 2 ? 'Upper' : 'Sync';
+            $('hudLevel').textContent = lvl === 1 ? 'LVL 1 · Starter' : 'LVL 2 · Dual-Lane';
+            recalcOptics();
+            updateHUD();
+        }
+
+        const railY = (id) => GAME_STATE.rails[id].y * H;
+        const emX = () => Math.max(52, W * 0.10);
+        const apX = () => Math.min(W - 52, W * 0.90);
+        const nodePos = (n) => ({ x: n.x * W, y: railY(n.railId) + n.oy });
+
+        function burst(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * 6.283, s = 30 + Math.random() * 90;
+                GAME_STATE.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life: 0.55 });
+            }
+        }
+        function floatMsg(x, y, text, color) {
+            GAME_STATE.texts.push({ x, y, text, color, life: 0.95 });
+        }
+
+        function recalcOptics() {
+            const pairs = [], clashRails = new Set();
+            for (const rail of GAME_STATE.rails) {
+                const list = GAME_STATE.nodes.filter(n => n.railId === rail.id);
+                for (let i = 0; i < list.length; i++) {
+                    for (let j = i + 1; j < list.length; j++) {
+                        if (list[i].p === list[j].p) {
+                            pairs.push([list[i], list[j]]);
+                            clashRails.add(rail.id);
+                        }
+                    }
+                }
+            }
+            GAME_STATE.clashPairs = pairs;
+            GAME_STATE.activeClashes = pairs.length;
+
+            for (const ap of GAME_STATE.apertures) {
+                const rail = GAME_STATE.rails[ap.railId];
+                const sorted = GAME_STATE.nodes.filter(n => n.railId === rail.id).sort((a, b) => a.x - b.x);
+                const exitP = sorted.length ? sorted[sorted.length - 1].p : rail.em;
+                ap.aligned = !clashRails.has(rail.id) && exitP === ap.target;
+            }
+        }
+
+        function checkEyePenalty(x, y, okText) {
+            if (GAME_STATE.eyeLevel === 'ALERT') {
+                const pen = GAME_STATE.level === 2 ? 15 : 10;
+                GAME_STATE.overwhelm = Math.min(100, GAME_STATE.overwhelm + pen);
+                GAME_STATE.shake = 9;
+                floatMsg(x, y - 26, `SPOTTED! +${pen}%`, '#ff6470');
+                if (performance.now() - lastSpot > 450) { lastSpot = performance.now(); tone(180, 0.25, 'square', 0.06, 90); }
+            } else if (GAME_STATE.eyeLevel === 'SAFE') {
+                GAME_STATE.score += 10;
+                floatMsg(x, y - 24, okText, '#7fffd4');
+            }
+        }
+
+        function shiftNode(node) {
+            unlockAudio();
+            const prev = GAME_STATE.activeClashes;
+            node.p = (node.p + 1) % 3; node.pulse = 1;
+            const pos = nodePos(node);
+            burst(pos.x, pos.y, PIGMENTS[node.p].color, 10);
+            tone([523, 659, 784][node.p], 0.13, 'triangle', 0.08, [620, 770, 920][node.p]);
+            recalcOptics();
+            if (GAME_STATE.activeClashes > prev) {
+                GAME_STATE.totalClashes++; GAME_STATE.shake = 6;
+                floatMsg(pos.x, pos.y - 28, 'CHARGE CLASH!', '#ff5c6a');
+                if (performance.now() - lastBuzz > 400) { lastBuzz = performance.now(); tone(135, 0.18, 'sawtooth', 0.07, 90); }
+            } else checkEyePenalty(pos.x, pos.y, PIGMENTS[node.p].name.toUpperCase() + ' +10');
+        }
+
+        function moveRail(node, targetId) {
+            const id = Math.max(0, Math.min(GAME_STATE.rails.length - 1, targetId));
+            if (id === node.railId) return;
+            unlockAudio();
+            const prev = GAME_STATE.activeClashes;
+            node.railId = id; node.oy = 0; node.pulse = 0.8;
+            const pos = nodePos(node);
+            burst(pos.x, pos.y, PIGMENTS[node.p].color, 7);
+            tone(290, 0.08, 'sine', 0.06, 430);
+            recalcOptics();
+            if (GAME_STATE.activeClashes > prev) {
+                GAME_STATE.totalClashes++; GAME_STATE.shake = 6;
+                floatMsg(pos.x, pos.y - 28, 'SAME-RAIL CLASH!', '#ff5c6a');
+            } else checkEyePenalty(pos.x, pos.y, 'RAIL SHIFT');
+        }
+
+        function endStage(mode, title, desc) {
+            GAME_STATE.mode = mode;
+            $('resTitle').textContent = title;
+            $('resDesc').textContent = desc;
+            $('resScore').textContent = GAME_STATE.score;
+            $('resTime').textContent = Math.ceil(GAME_STATE.timeLeft) + 's';
+            $('resClash').textContent = GAME_STATE.totalClashes;
+            if (mode === 'levelComplete') {
+                $('resPrimary').textContent = 'Start Level 2';
+                $('resPrimary').onclick = () => startLevel(2);
+                [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.08), i * 85));
+            } else if (mode === 'victory') {
+                $('resPrimary').textContent = 'Play Again';
+                $('resPrimary').onclick = () => startLevel(1);
+                [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.08), i * 85));
+            } else {
+                $('resPrimary').textContent = 'Try Again';
+                $('resPrimary').onclick = () => startLevel(GAME_STATE.level);
+                [280, 210, 150].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'sawtooth', 0.07), i * 110));
+            }
+            $('resultOverlay').classList.remove('hidden');
+            updateHUD();
+        }
+
+        function updateHUD() {
+            $('syncATxt').textContent = Math.round(GAME_STATE.syncUpper) + '%';
+            $('syncAFill').style.width = GAME_STATE.syncUpper + '%';
+            $('syncBTxt').textContent = Math.round(GAME_STATE.syncLower) + '%';
+            $('syncBFill').style.width = GAME_STATE.syncLower + '%';
+            $('ovTxt').textContent = Math.round(GAME_STATE.overwhelm) + '%';
+            $('ovFill').style.width = GAME_STATE.overwhelm + '%';
+            $('hudTime').textContent = Math.ceil(GAME_STATE.timeLeft) + 's';
+            $('hudScore').textContent = 'Score: ' + GAME_STATE.score;
+            $('hudClash').textContent = 'Clashes: ' + GAME_STATE.activeClashes;
+            $('hudClash').className = GAME_STATE.activeClashes > 0 ? 'pill alert' : 'pill safe';
+            $('hudEye').textContent = GAME_STATE.eyeLevel === 'ALERT' ? 'EYES: OPEN · FREEZE!'
+                : GAME_STATE.eyeLevel === 'WARNING' ? 'EYES: STIRRING...' : 'EYES: CAMO';
+            $('hudEye').className = GAME_STATE.eyeLevel === 'ALERT' ? 'pill alert'
+                : GAME_STATE.eyeLevel === 'WARNING' ? 'pill warn' : 'pill safe';
+        }
+
+        function update(dt) {
+            GAME_STATE.elapsed += dt;
+            GAME_STATE.spores.forEach(s => { s.y += s.vy * dt; if (s.y < -0.02) s.y = 1.02; });
+            if (GAME_STATE.shake > 0) GAME_STATE.shake = Math.max(0, GAME_STATE.shake - dt * 26);
+            GAME_STATE.nodes.forEach(n => n.pulse = Math.max(0, n.pulse - dt * 3.5));
+            for (let i = GAME_STATE.particles.length - 1; i >= 0; i--) {
+                const p = GAME_STATE.particles[i];
+                p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+                if (p.life <= 0) GAME_STATE.particles.splice(i, 1);
+            }
+            for (let i = GAME_STATE.texts.length - 1; i >= 0; i--) {
+                const t = GAME_STATE.texts[i]; t.y -= 26 * dt; t.life -= dt;
+                if (t.life <= 0) GAME_STATE.texts.splice(i, 1);
+            }
+            if (GAME_STATE.mode !== 'playing') return;
+
+            GAME_STATE.timeLeft = Math.max(0, GAME_STATE.timeLeft - dt);
+            if (GAME_STATE.timeLeft <= 0) {
+                return endStage('gameOver', 'Time Expired', 'Predator eyes overwhelmed the collimator before all rays locked.');
+            }
+
+            let highest = 'SAFE';
+            for (const e of GAME_STATE.eyes) {
+                const t = (GAME_STATE.elapsed + e.off) % e.cycle;
+                if (t < e.cycle * 0.52) { e.state = 'hidden'; e.open = Math.max(0, e.open - dt * 3); }
+                else if (t < e.cycle * 0.72) {
+                    e.state = 'warning'; e.open = ((t - e.cycle * 0.52) / (e.cycle * 0.20)) * 0.55;
+                    if (highest === 'SAFE') highest = 'WARNING';
+                } else { e.state = 'alert'; e.open = Math.min(1, e.open + dt * 4.5); highest = 'ALERT'; }
+            }
+            GAME_STATE.eyeLevel = highest;
+
+            if (GAME_STATE.activeClashes > 0) {
+                GAME_STATE.overwhelm = Math.min(100, GAME_STATE.overwhelm + (GAME_STATE.level === 2 ? 12 : 7) * GAME_STATE.activeClashes * dt);
+                if (performance.now() - lastBuzz > 450) { lastBuzz = performance.now(); tone(135, 0.16, 'sawtooth', 0.06, 90); }
+            } else if (highest === 'ALERT') {
+                GAME_STATE.overwhelm = Math.min(100, GAME_STATE.overwhelm + (GAME_STATE.level === 2 ? 2.6 : 1.3) * dt);
+            } else {
+                GAME_STATE.overwhelm = Math.max(0, GAME_STATE.overwhelm - 1.5 * dt);
+            }
+
+            const up = GAME_STATE.apertures.filter(a => a.lane === 'upper');
+            const lo = GAME_STATE.apertures.filter(a => a.lane === 'lower');
+            GAME_STATE.syncUpper = up.every(a => a.aligned)
+                ? Math.min(100, GAME_STATE.syncUpper + (GAME_STATE.level === 1 ? 27 : 31) * dt)
+                : Math.max(0, GAME_STATE.syncUpper - 4.5 * dt);
+            if (GAME_STATE.level === 2) {
+                GAME_STATE.syncLower = lo.every(a => a.aligned)
+                    ? Math.min(100, GAME_STATE.syncLower + 31 * dt)
+                    : Math.max(0, GAME_STATE.syncLower - 4.5 * dt);
+            }
+
+            if (GAME_STATE.overwhelm >= 100) {
+                return endStage('gameOver', 'Overwhelmed!', 'Too many charge clashes or movements under gazing predator eyes.');
+            }
+            if (GAME_STATE.level === 1 && GAME_STATE.syncUpper >= 100) {
+                GAME_STATE.score += Math.round(GAME_STATE.timeLeft * 10);
+                return endStage('levelComplete', 'Level 1 Complete!', 'All parallel rays aligned. Ready for Level 2 split-lane dual targets?');
+            }
+            if (GAME_STATE.level === 2 && GAME_STATE.syncUpper >= 100 && GAME_STATE.syncLower >= 100) {
+                GAME_STATE.score += Math.round(GAME_STATE.timeLeft * 15);
+                return endStage('victory', 'Jungle Mastered!', 'Both split-lane target apertures synchronized cleanly!');
+            }
+            updateHUD();
+        }
+
+        function drawGlyph(x, y, r, shape, color) {
+            ctx.fillStyle = color; ctx.beginPath();
+            if (shape === 'diamond') {
+                ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
+            } else if (shape === 'triangle') {
+                ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8);
+            } else ctx.arc(x, y, r * 0.82, 0, Math.PI * 2);
+            ctx.closePath(); ctx.fill();
+        }
+
+        function drawRay(x1, x2, y, p) {
+            ctx.strokeStyle = p.glow; ctx.lineWidth = 9;
+            ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+            ctx.strokeStyle = p.color; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+        }
+
+        function render() {
+            ctx.save();
+            if (GAME_STATE.shake > 0) ctx.translate((Math.random() - 0.5) * GAME_STATE.shake, (Math.random() - 0.5) * GAME_STATE.shake);
+
+            ctx.fillStyle = '#041310'; ctx.fillRect(0, 0, W, H);
+            GAME_STATE.spores.forEach(s => {
+                ctx.fillStyle = PIGMENTS[s.p].color; ctx.globalAlpha = 0.25 + 0.25 * Math.sin(GAME_STATE.elapsed * 2 + s.ph);
+                ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            if (GAME_STATE.level === 2) {
+                ctx.setLineDash([7, 9]); ctx.strokeStyle = 'rgba(130,235,205,0.22)';
+                ctx.beginPath(); ctx.moveTo(24, H * 0.515); ctx.lineTo(W - 24, H * 0.515); ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            const x0 = emX(), x1 = apX();
+            for (const rail of GAME_STATE.rails) {
+                const y = railY(rail.id);
+                ctx.strokeStyle = 'rgba(38,118,92,0.55)'; ctx.lineWidth = 12; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+
+                const sorted = GAME_STATE.nodes.filter(n => n.railId === rail.id).sort((a, b) => a.x - b.x);
+                let cx = x0, cp = rail.em;
+                for (const n of sorted) { drawRay(cx, n.x * W, y, PIGMENTS[cp]); cx = n.x * W; cp = n.p; }
+                drawRay(cx, x1, y, PIGMENTS[cp]);
+
+                ctx.fillStyle = '#0c2a24'; ctx.strokeStyle = PIGMENTS[rail.em].color; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(x0, y, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                drawGlyph(x0, y, 7, PIGMENTS[rail.em].shape, PIGMENTS[rail.em].color);
+            }
+
+            for (const [a, b] of GAME_STATE.clashPairs) {
+                const pa = nodePos(a), pb = nodePos(b);
+                ctx.strokeStyle = '#ff4d5a'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(pa.x, pa.y);
+                for (let i = 1; i < 6; i++) ctx.lineTo(pa.x + (pb.x - pa.x) * i / 6, pa.y + (Math.random() - 0.5) * 18);
+                ctx.lineTo(pb.x, pb.y); ctx.stroke();
+            }
+
+            for (const ap of GAME_STATE.apertures) {
+                const y = railY(ap.railId), tp = PIGMENTS[ap.target];
+                ctx.fillStyle = '#081f1b'; ctx.strokeStyle = ap.aligned ? '#eafff8' : tp.color; ctx.lineWidth = ap.aligned ? 4 : 2.5;
+                ctx.beginPath(); ctx.arc(x1, y, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                drawGlyph(x1, y, 8, tp.shape, tp.color);
+                ctx.font = '600 9px system-ui'; ctx.textAlign = 'center';
+                ctx.fillStyle = ap.aligned ? '#3ef0a5' : '#9fc9be';
+                ctx.fillText(ap.aligned ? 'LOCKED' : tp.name.toUpperCase(), x1, y + 32);
+            }
+
+            const clashIds = new Set(GAME_STATE.clashPairs.flat().map(n => n.id));
+            for (const n of GAME_STATE.nodes) {
+                const pos = nodePos(n), p = PIGMENTS[n.p], r = n.r + n.pulse * 4;
+                const ap = GAME_STATE.apertures.find(a => a.railId === n.railId);
+                if (GAME_STATE.level === 1 && GAME_STATE.mode === 'playing' && ap && !ap.aligned && GAME_STATE.syncUpper < 10) {
+                    ctx.setLineDash([4, 4]); ctx.strokeStyle = PIGMENTS[ap.target].color; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(pos.x, pos.y, r + 9, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+                }
+                if (GAME_STATE.selectedId === n.id) {
+                    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(pos.x, pos.y, r + 6, 0, Math.PI * 2); ctx.stroke();
+                }
+                ctx.fillStyle = clashIds.has(n.id) ? '#330c12' : '#0b2a24';
+                ctx.strokeStyle = clashIds.has(n.id) ? '#ff4d5a' : p.color; ctx.lineWidth = 3.2;
+                ctx.beginPath();
+                for (let i = 0; i < 6; i++) {
+                    const a = i * Math.PI / 3 - Math.PI / 6;
+                    i === 0 ? ctx.moveTo(pos.x + Math.cos(a) * r, pos.y + Math.sin(a) * r)
+                        : ctx.lineTo(pos.x + Math.cos(a) * r, pos.y + Math.sin(a) * r);
+                }
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                drawGlyph(pos.x, pos.y, 9, p.shape, p.color);
+            }
+
+            for (const e of GAME_STATE.eyes) {
+                const ex = e.x * W, ey = e.y * H, rx = e.r * 1.4, ry = e.r * (0.14 + e.open * 0.72);
+                ctx.fillStyle = e.state === 'hidden' ? 'rgba(10,38,30,0.6)' : '#1c0c10';
+                ctx.strokeStyle = e.state === 'alert' ? '#ff4d5a' : e.state === 'warning' ? '#ffb830' : 'rgba(84,175,145,0.4)';
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(ex - rx, ey); ctx.quadraticCurveTo(ex, ey - ry * 1.4, ex + rx, ey);
+                ctx.quadraticCurveTo(ex, ey + ry * 1.4, ex - rx, ey); ctx.closePath(); ctx.fill(); ctx.stroke();
+                if (e.open > 0.14) {
+                    ctx.fillStyle = e.state === 'alert' ? '#ff4d5a' : '#ffb830';
+                    ctx.beginPath(); ctx.arc(ex, ey, e.r * 0.55, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#070204';
+                    ctx.beginPath(); ctx.ellipse(ex, ey, e.state === 'alert' ? 3 : 4.5, e.r * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            GAME_STATE.particles.forEach(p => {
+                ctx.globalAlpha = Math.max(0, p.life / 0.55); ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2); ctx.fill();
+            });
+            GAME_STATE.texts.forEach(t => {
+                ctx.globalAlpha = Math.max(0, t.life / 0.95); ctx.font = '700 13px system-ui';
+                ctx.textAlign = 'center'; ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
+            });
+            ctx.globalAlpha = 1;
+            if (GAME_STATE.mode === 'paused') {
+                ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+                ctx.fillStyle = '#eafaf5'; ctx.font = '700 24px system-ui'; ctx.textAlign = 'center';
+                ctx.fillText('PAUSED', W / 2, H / 2);
+            }
+            ctx.restore();
+        }
+
+        function resize() {
+            const r = canvas.parentElement.getBoundingClientRect();
+            W = Math.max(300, Math.floor(r.width)); H = Math.max(260, Math.floor(r.height));
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = W * dpr; canvas.height = H * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function loop(ts) {
+            const dt = Math.min(0.05, Math.max(0.001, ((ts - lastTs) || 16) / 1000));
+            lastTs = ts; update(dt); render(); requestAnimationFrame(loop);
+        }
+
+        function startLevel(lvl) {
+            unlockAudio();
+            if (lvl === 1) GAME_STATE.score = 0;
+            $('titleOverlay').classList.add('hidden');
+            $('resultOverlay').classList.add('hidden');
+            $('btnPause').textContent = 'Pause';
+            buildLevel(lvl);
+            GAME_STATE.mode = 'playing';
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (GAME_STATE.mode !== 'playing') return;
+            const rect = canvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+            const hit = GAME_STATE.nodes.find(n => {
+                const p = nodePos(n); return (x - p.x) ** 2 + (y - p.y) ** 2 <= (n.r + 12) ** 2;
+            });
+            if (!hit) return;
+            GAME_STATE.selectedId = hit.id; GAME_STATE.dragId = hit.id;
+            GAME_STATE.dragStartY = y; GAME_STATE.dragMoved = false;
+            canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+            if (!GAME_STATE.dragId || GAME_STATE.mode !== 'playing') return;
+            const y = e.clientY - canvas.getBoundingClientRect().top;
+            const n = GAME_STATE.nodes.find(v => v.id === GAME_STATE.dragId);
+            if (!n) return;
+            if (Math.abs(y - GAME_STATE.dragStartY) > 12) GAME_STATE.dragMoved = true;
+            n.oy = Math.max(-75, Math.min(75, y - railY(n.railId)));
+        });
+        canvas.addEventListener('pointerup', () => {
+            if (!GAME_STATE.dragId) return;
+            const n = GAME_STATE.nodes.find(v => v.id === GAME_STATE.dragId);
+            if (n) {
+                if (GAME_STATE.dragMoved) {
+                    const dropY = railY(n.railId) + n.oy;
+                    let best = n.railId, dist = Infinity;
+                    for (const r of GAME_STATE.rails) { const d = Math.abs(dropY - railY(r.id)); if (d < dist) { dist = d; best = r.id; } }
+                    n.oy = 0; moveRail(n, best);
+                } else { n.oy = 0; shiftNode(n); }
+            }
+            GAME_STATE.dragId = null;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'p') {
+                if (GAME_STATE.mode === 'playing') { GAME_STATE.mode = 'paused'; $('btnPause').textContent = 'Resume'; }
+                else if (GAME_STATE.mode === 'paused') { GAME_STATE.mode = 'playing'; $('btnPause').textContent = 'Pause'; }
+            } else if (GAME_STATE.mode === 'playing' && GAME_STATE.nodes.length) {
+                let i = Math.max(0, GAME_STATE.nodes.findIndex(n => n.id === GAME_STATE.selectedId));
+                if (k === 'tab' || k === 'arrowright') { e.preventDefault(); GAME_STATE.selectedId = GAME_STATE.nodes[(i + 1) % GAME_STATE.nodes.length].id; }
+                else if (k === 'arrowleft') { e.preventDefault(); GAME_STATE.selectedId = GAME_STATE.nodes[(i - 1 + GAME_STATE.nodes.length) % GAME_STATE.nodes.length].id; }
+                else if (k === ' ') { e.preventDefault(); shiftNode(GAME_STATE.nodes[i]); }
+                else if (k === 'arrowup') { e.preventDefault(); moveRail(GAME_STATE.nodes[i], GAME_STATE.nodes[i].railId - 1); }
+                else if (k === 'arrowdown') { e.preventDefault(); moveRail(GAME_STATE.nodes[i], GAME_STATE.nodes[i].railId + 1); }
+            }
+        });
+
+        $('startL1').onclick = () => startLevel(1);
+        $('startL2').onclick = () => startLevel(2);
+        $('resRetry').onclick = () => startLevel(GAME_STATE.level);
+        $('btnL1').onclick = () => startLevel(1);
+        $('btnL2').onclick = () => startLevel(2);
+        $('btnReset').onclick = () => startLevel(GAME_STATE.level);
+        $('btnPause').onclick = () => {
+            if (GAME_STATE.mode === 'playing') { GAME_STATE.mode = 'paused'; $('btnPause').textContent = 'Resume'; }
+            else if (GAME_STATE.mode === 'paused') { GAME_STATE.mode = 'playing'; $('btnPause').textContent = 'Pause'; }
+        };
+        $('btnMute').onclick = () => {
+            GAME_STATE.muted = !GAME_STATE.muted;
+            $('btnMute').textContent = GAME_STATE.muted ? 'Sound: OFF' : 'Sound: ON';
+        };
+
+        window.addEventListener('resize', resize);
+        window.addEventListener('load', () => { initSpores(); buildLevel(1); resize(); requestAnimationFrame(loop); });
+    </script>
+</body>
+
+</html>
